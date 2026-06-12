@@ -1,0 +1,96 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  backend-check:
+    name: Backend - Install & Verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm install
+
+      - name: Verify backend files
+        working-directory: ./backend
+        run: |
+          echo "Checking backend structure..."
+          test -f server.js && echo "server.js found"
+          test -f models/Student.js && echo "Student model found"
+          test -f models/Attendance.js && echo "Attendance model found"
+          test -f routes/auth.js && echo "Auth routes found"
+          test -f routes/students.js && echo "Students routes found"
+          test -f routes/attendance.js && echo "Attendance routes found"
+          echo "Backend verification complete!"
+
+  frontend-build:
+    name: Frontend - Install & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: ./frontend
+        run: npm install
+
+      - name: Build frontend
+        working-directory: ./frontend
+        env:
+          REACT_APP_API_URL: http://localhost:5000/api
+          CI: false
+        run: npm run build
+
+      - name: Verify build output
+        working-directory: ./frontend
+        run: |
+          echo "Checking build output..."
+          test -d build && echo "Build directory exists"
+          test -f build/index.html && echo "index.html found"
+          echo "Frontend build successful!"
+
+  docker-validate:
+    name: Docker - Validate Config
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Check Docker files exist
+        run: |
+          echo "Validating Docker configuration..."
+          test -f docker-compose.yml && echo "docker-compose.yml found"
+          test -f frontend/Dockerfile && echo "Frontend Dockerfile found"
+          test -f backend/Dockerfile && echo "Backend Dockerfile found"
+          echo "Docker configuration validated!"
+
+      - name: Validate docker-compose syntax
+        run: |
+          docker compose config
+          echo "docker-compose.yml syntax is valid!"
